@@ -132,6 +132,8 @@ export const requireS2Role = requireRoles(S2_ROLE);
 export const requireGuardaRole = requireRoles(...GUARDA_ROLES);
 // Criar agendamento de visitante: S2 e SFPC.
 export const requireSchedulingRole = requireRoles(S2_ROLE, "SFPC");
+// Registrar, desfazer e dar baixa em entrada/saída pelo leitor.
+export const requireAccessRole = requireRoles("Guarda", S2_ROLE);
 
 export function setAuthCookie(reply: FastifyReply, token: string): void {
   reply.setCookie(AUTH_COOKIE_NAME, token, {

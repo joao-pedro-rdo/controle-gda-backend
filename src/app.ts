@@ -24,6 +24,8 @@ import surveillanceRoutes from "./routes/surveillance-routes.ts";
 import permissionarioRoutes from "./routes/permissionario-routes.js";
 import imagesRoutes from "./routes/images-routes.js";
 import pessoasNaoAutorizadasRoutes from "./routes/pessoas-nao-autorizadas-routes.js";
+import militaresRoutes from "./routes/militares-routes.js";
+import accessRoutes from "./routes/access-routes.js";
 import settingsRoutes from "./routes/settings-routes.js";
 
 export async function buildApp() {
@@ -95,6 +97,8 @@ export async function buildApp() {
   app.register(imagesRoutes);
   app.register(pessoasNaoAutorizadasRoutes);
   app.register(settingsRoutes);
+  app.register(militaresRoutes);
+  app.register(accessRoutes);
 
   return app;
 }
@@ -144,17 +148,14 @@ async function updateGauges(log: FastifyBaseLogger) {
     });
     updatePeopleInsideOM("permissionario", permissionariosInside);
 
-    // This field is not present in every deployed Prisma schema yet.
-    const militaresInside = await prisma.entry
-      .count({
-        where: {
-          type: "Entrada",
-          exited: false,
-          isMilitar: true,
-          isScheduled: false,
-        } as any,
-      })
-      .catch(() => 0);
+    const militaresInside = await prisma.entry.count({
+      where: {
+        type: "Entrada",
+        exited: false,
+        militarId: { not: null },
+        cancelledAt: null,
+      },
+    });
     updatePeopleInsideOM("militar", militaresInside);
   } catch (error) {
     log.warn({ err: error }, "Falha ao atualizar métricas de negócio");

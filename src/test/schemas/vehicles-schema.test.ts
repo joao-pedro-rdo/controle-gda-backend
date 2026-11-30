@@ -7,87 +7,34 @@ import {
   vehicleIdParamsSchema,
 } from "../../schemas/vehicles-schema.js";
 
-const validBody = {
-  completeName: "João da Silva",
-  tagName: "Cap Silva",
-  carModel: "Gol",
-  licensePlate: "ABC1D23",
-  color: "Prata",
-  driverLicense: "12345678901",
-  idNumber: "529.982.247-25",
-  company: "1º Esqd",
-  section: "CIA MANUT",
-};
+const valid = { carModel: "Gol", licensePlate: "abc-1d23", color: "Prata", ownerType: "militar", ownerId: "3" };
 
 describe("vehicles schemas", () => {
-  it("parses a valid create payload and normalizes the plate", () => {
-    const result = createVehicleSchema.parse({ ...validBody, licensePlate: "abc-1d23" });
-
-    expect(result).toMatchObject({ licensePlate: "ABC1D23" });
-    expect(result).toMatchObject({ idNumber: "52998224725" });
+  it("normalizes the plate and coerces the owner id", () => {
+    expect(createVehicleSchema.parse(valid)).toEqual({ ...valid, licensePlate: "ABC1D23", ownerId: 3 });
   });
 
-  it("defaults optional fields to empty string on create", () => {
-    const minimal = {
-      completeName: "A",
-      tagName: "B",
-      carModel: "C",
-      licensePlate: "ABC1234",
-      color: "D",
-      idNumber: "111.444.777-35",
-    };
-
-    expect(createVehicleSchema.parse(minimal)).toMatchObject({
-      driverLicense: "",
-      company: "",
-      section: "",
-    });
+  it.each(["carModel", "licensePlate", "color", "ownerType", "ownerId"])("requires %s", (field) => {
+    expect(createVehicleSchema.safeParse({ ...valid, [field]: undefined }).success).toBe(false);
   });
 
-  it("rejects create without required fields", () => {
-    const result = createVehicleSchema.safeParse({ completeName: "Só nome" });
-
-    expect(result.success).toBe(false);
+  it("rejects an invalid plate and an unknown owner type", () => {
+    expect(createVehicleSchema.safeParse({ ...valid, licensePlate: "1234" }).success).toBe(false);
+    expect(createVehicleSchema.safeParse({ ...valid, ownerType: "visitante" }).success).toBe(false);
   });
 
-  it("rejects create with an invalid plate", () => {
-    const result = createVehicleSchema.safeParse({
-      ...validBody,
-      licensePlate: "ABC-1D2",
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects create with an invalid CPF", () => {
-    const result = createVehicleSchema.safeParse({
-      ...validBody,
-      idNumber: "123.456.789-00",
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects update with an empty body", () => {
-    const result = updateVehicleSchema.safeParse({});
-
-    expect(result.success).toBe(false);
-  });
-
-  it("parses a partial update", () => {
-    expect(updateVehicleSchema.parse({ color: "Vermelho" })).toEqual({
-      color: "Vermelho",
-    });
+  it("rejects update with an empty body and parses a partial one", () => {
+    expect(updateVehicleSchema.safeParse({}).success).toBe(false);
+    expect(updateVehicleSchema.parse({ color: "Azul" })).toEqual({ color: "Azul" });
   });
 
   it("coerces id params", () => {
-    expect(vehicleIdParamsSchema.parse({ id: "42" })).toEqual({ id: 42 });
+    expect(vehicleIdParamsSchema.parse({ id: "7" })).toEqual({ id: 7 });
   });
 
   it("validates Mercosul and legacy plates", () => {
     expect(isValidPlate("ABC1D23")).toBe(true);
     expect(isValidPlate("ABC-1234")).toBe(true);
-    expect(isValidPlate("ABC1234")).toBe(true);
-    expect(isValidPlate("ABC1D")).toBe(false);
+    expect(isValidPlate("AB12345")).toBe(false);
   });
 });

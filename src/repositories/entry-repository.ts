@@ -18,6 +18,9 @@ export interface EntryCreateData {
   color: string;
   phoneNumber?: string | null;
   imagePath?: string | null;
+  militarId?: number | null;
+  permissionarioId?: number | null;
+  closesId?: number | null;
 }
 
 export interface EntryUpdateData {

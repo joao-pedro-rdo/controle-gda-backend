@@ -11,6 +11,7 @@ const uploadsRoot = path.join(__dirname, "../../uploads");
 
 export interface ImageStorage {
   saveVisitorImage(buffer: Buffer): Promise<string>;
+  saveMilitarImage(buffer: Buffer): Promise<string>;
   savePermissionarioImage(buffer: Buffer): Promise<string>;
   saveUnauthorizedPersonImage(buffer: Buffer): Promise<string>;
   deleteImage(imagePath: string | null): Promise<void>;
@@ -35,6 +36,7 @@ function createSaver(subdir: string, prefix: string) {
 
 export const fsImageStorage: ImageStorage = {
   saveVisitorImage: createSaver("visitors", "visitor"),
+  saveMilitarImage: createSaver("militares", "militar"),
   savePermissionarioImage: createSaver("permissionarios", "permissionario"),
   saveUnauthorizedPersonImage: createSaver(
     "pessoas-nao-autorizadas",

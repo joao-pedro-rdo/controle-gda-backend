@@ -85,6 +85,7 @@ const imageStorage = {
   saveVisitorImage: vi.fn(async (buffer: Buffer) => {
     return `/uploads/visitors/${buffer.length}.encrypted`;
   }),
+  saveMilitarImage: vi.fn(async (_buffer: Buffer) => "x"),
   savePermissionarioImage: vi.fn(async (buffer: Buffer) => {
     return `/uploads/permissionarios/${buffer.length}.encrypted`;
   }),

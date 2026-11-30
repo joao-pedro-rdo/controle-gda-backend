@@ -17,6 +17,13 @@ export default async function routes(fastify: FastifyInstance) {
     ImagesController.checkVisitorImageExists
   );
 
+  // Imagens de militares - Guarda (e perfis superiores)
+  fastify.get(
+    "/images/militares/:filename",
+    { preHandler: verifyGuardaRole },
+    ImagesController.getMilitarImage
+  );
+
   // Imagens de permissionários - qualquer perfil autenticado
   fastify.get(
     "/images/permissionarios/:filename",

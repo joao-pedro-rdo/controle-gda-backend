@@ -8,7 +8,7 @@ import {
   phoneText,
   shortText,
 } from "../../lib/text-rules.js";
-import { createVehicleSchema } from "../../schemas/vehicles-schema.js";
+import { createMilitarSchema } from "../../schemas/militar-schema.js";
 import { createPermissionarioSchema } from "../../schemas/permissionario-schema.js";
 import { createPessoaNaoAutorizadaSchema } from "../../schemas/pessoa-nao-autorizada-schema.js";
 
@@ -94,40 +94,38 @@ describe("text rules", () => {
 });
 
 describe("schemas using text rules", () => {
-  const vehicle = {
-    completeName: "João da Silva",
-    tagName: "3º Sgt Silva",
-    carModel: "Gol",
-    licensePlate: "ABC1D23",
-    color: "Prata",
-    driverLicense: "01234567890",
-    idNumber: "529.982.247-25",
-    company: "1º Esqd",
-    section: "S2",
+  const militar = {
+    completeName: "João D'Ávila Conceição",
+    warName: "Ávila",
+    pg: "3º Sgt",
+    CPF: "529.982.247-25",
+    driverLicense: "012.345.678-90",
   };
 
-  it("vehicle stores CPF and CNH as digits", () => {
-    expect(createVehicleSchema.parse(vehicle)).toMatchObject({
-      idNumber: "52998224725",
+  it("militar stores CPF and CNH as digits", () => {
+    expect(createMilitarSchema.parse(militar)).toMatchObject({
+      CPF: "52998224725",
       driverLicense: "01234567890",
     });
   });
 
   it.each([
     ["completeName", "João <script>"],
-    ["color", "Prata;"],
+    ["warName", "Ávila;"],
     ["driverLicense", "123"],
-    ["idNumber", "abc"],
-  ])("vehicle rejects invalid %s", (field, value) => {
-    expect(createVehicleSchema.safeParse({ ...vehicle, [field]: value }).success).toBe(false);
+    ["CPF", "abc"],
+  ])("militar rejects invalid %s", (field, value) => {
+    expect(createMilitarSchema.safeParse({ ...militar, [field]: value }).success).toBe(false);
   });
 
   it("permissionario rejects an invalid optional plate", () => {
     const result = createPermissionarioSchema.safeParse({
       completeName: "Maria Souza",
-      idNumber: "0123456789",
       CPF: "529.982.247-25",
-      licensePlate: "XX",
+      driverLicense: "01234567890",
+      vehiclePlate: "XX",
+      vehicleModel: "Gol",
+      vehicleColor: "Prata",
     });
     expect(result.success).toBe(false);
   });

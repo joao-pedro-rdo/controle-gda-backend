@@ -4,4 +4,5 @@ export {
   requireS2Role as verifyS2Role,
   requireGuardaRole as verifyGuardaRole,
   requireSchedulingRole as verifySchedulingRole,
+  requireAccessRole as verifyAccessRole,
 } from "../lib/auth.js";

@@ -65,6 +65,16 @@ vi.mock("../../repositories/permissionario-repository.js", () => {
   };
 });
 
+vi.mock("../../repositories/militar-repository.js", async () => ({
+  prismaMilitarRepository: (await import("../helpers/fake-registry.js")).fakeMilitarRepository,
+}));
+vi.mock("../../repositories/vehicle-repository.js", async () => ({
+  prismaVehicleRepository: (await import("../helpers/fake-registry.js")).fakeVehicleRepository,
+}));
+vi.mock("../../repositories/access-repository.js", async () => ({
+  prismaAccessRepository: (await import("../helpers/fake-registry.js")).fakeAccessRepository,
+}));
+
 vi.mock("../../services/image-storage-service.js", () => {
   return {
     fsImageStorage: {
@@ -132,9 +142,6 @@ const validBody = {
   idNumber: "1234567890",
   CPF: "52998224725",
   local: "CIA MANUT",
-  carModel: "Gol",
-  licensePlate: "ABC1D23",
-  color: "Prata",
 };
 
 const validCpf = "52998224725";
@@ -219,10 +226,20 @@ describe("permissionario routes", () => {
     expect(response.json().code).toBe("NOT_FOUND");
   });
 
-  it("looks up a permissionario by CPF (public QR route)", async () => {
+  it("rejects the CPF lookup without authentication (401)", async () => {
     const response = await app.inject({
       method: "GET",
       url: "/permissionarioByCPF/111.444.777-35",
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("looks up a permissionario by CPF (QR)", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/permissionarioByCPF/111.444.777-35",
+      headers: { cookie: `accessToken=${guardaToken}` },
     });
 
     expect(response.statusCode).toBe(200);
@@ -233,6 +250,7 @@ describe("permissionario routes", () => {
     const response = await app.inject({
       method: "GET",
       url: "/permissionarioByCPF/12345678901",
+      headers: { cookie: `accessToken=${guardaToken}` },
     });
 
     expect(response.statusCode).toBe(404);
@@ -277,7 +295,6 @@ describe("permissionario routes", () => {
     expect(response.json()).toMatchObject({
       completeName: "João da Silva",
       CPF: validCpf,
-      licensePlate: "ABC1D23",
       imagePath: "/uploads/permissionarios/stubbed.jpg.encrypted",
     });
   });
@@ -297,17 +314,16 @@ describe("permissionario routes", () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it("normalizes a masked CPF and plate on create", async () => {
+  it("normalizes a masked CPF on create", async () => {
     const response = await app.inject({
       method: "POST",
       url: "/permissionarios",
       cookies: { accessToken: s2Token },
-      ...buildMultipart({ ...validBody, CPF: "529.982.247-25", licensePlate: "abc-1d23" }),
+      ...buildMultipart({ ...validBody, CPF: "529.982.247-25" }),
     });
 
     expect(response.statusCode).toBe(201);
     expect(response.json().CPF).toBe(validCpf);
-    expect(response.json().licensePlate).toBe("ABC1D23");
   });
 
   it("rejects create with a duplicated CPF (409)", async () => {
@@ -352,11 +368,11 @@ describe("permissionario routes", () => {
       method: "PATCH",
       url: "/permissionarios/1",
       cookies: { accessToken: s2Token },
-      ...buildMultipart({ color: "Azul" }),
+      ...buildMultipart({ local: "Rancho" }),
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ id: 1, color: "Azul" });
+    expect(response.json()).toMatchObject({ id: 1, local: "Rancho" });
   });
 
   it("replaces the image on update when a new file is sent", async () => {
@@ -442,57 +458,31 @@ describe("permissionario routes", () => {
       method: "PATCH",
       url: "/permissionarios/999",
       cookies: { accessToken: s2Token },
-      ...buildMultipart({ color: "Azul" }),
+      ...buildMultipart({ local: "Rancho" }),
     });
 
     expect(response.statusCode).toBe(404);
     expect(response.json().code).toBe("NOT_FOUND");
   });
 
-  it("rejects an empty update body (400)", async () => {
-    const response = await app.inject({
-      method: "PATCH",
-      url: "/permissionarios/1",
-      cookies: { accessToken: s2Token },
-      ...buildMultipart({}),
-    });
+  it("inactivates instead of deleting (S2 only)", async () => {
+    const put = (token: string, active: boolean) =>
+      app.inject({
+        method: "PUT",
+        url: "/permissionarios/1/active",
+        payload: { active },
+        cookies: { accessToken: token },
+      });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json().code).toBe("VALIDATION_ERROR");
-  });
-
-  it("deletes a permissionario with S2 (200)", async () => {
-    const response = await app.inject({
+    expect((await put(guardaToken, false)).statusCode).toBe(403);
+    expect((await put(s2Token, false)).json()).toMatchObject({ id: 1, active: false });
+    expect(routeState.permissionarios.size).toBe(1);
+    const removed = await app.inject({
       method: "DELETE",
       url: "/permissionarios/1",
       cookies: { accessToken: s2Token },
     });
-
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ id: 1 });
-    expect(routeState.permissionarios.size).toBe(0);
+    expect(removed.statusCode).toBe(404);
   });
 
-  it("removes the stored image when deleting a permissionario", async () => {
-    routeState.permissionarios.set(1, {
-      id: 1,
-      completeName: "Maria Souza",
-      idNumber: "0987654321",
-      CPF: "11144477735",
-      local: "2º Esqd",
-      carModel: "Onix",
-      licensePlate: "XYZ2B34",
-      color: "Preto",
-      imagePath: "/uploads/permissionarios/old.jpg.encrypted",
-    });
-
-    const response = await app.inject({
-      method: "DELETE",
-      url: "/permissionarios/1",
-      cookies: { accessToken: s2Token },
-    });
-
-    expect(response.statusCode).toBe(200);
-    expect(routeState.deletedImages).toEqual(["/uploads/permissionarios/old.jpg.encrypted"]);
-  });
 });

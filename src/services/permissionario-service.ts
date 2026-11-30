@@ -1,135 +1,127 @@
-import type { Permissionario } from "@prisma/client";
-
-import { conflict, hasPrismaCode, notFound } from "../lib/errors.js";
+import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { vehicleOwner } from "../lib/owner.js";
+import { prismaMilitarRepository, type MilitarRepository, type NewVehicle } from "../repositories/militar-repository.js";
 import {
   prismaPermissionarioRepository,
-  type PermissionarioData,
   type PermissionarioRepository,
+  type PermissionarioWithVehicles,
 } from "../repositories/permissionario-repository.js";
-import type {
-  CreatePermissionarioInput,
-  UpdatePermissionarioInput,
-} from "../schemas/permissionario-schema.js";
-import {
-  fsImageStorage,
-  type ImageStorage,
-} from "./image-storage-service.js";
-import type { UploadedImage } from "../lib/multipart.js";
-
-export interface PermissionarioImageOptions {
-  image?: UploadedImage | null;
-  removeImage?: boolean;
-}
-
-export interface PermissionarioService {
-  list(): Promise<Permissionario[]>;
-  getById(id: number): Promise<Permissionario>;
-  getByCpf(cpf: string): Promise<Permissionario>;
-  create(
-    input: CreatePermissionarioInput,
-    opts?: PermissionarioImageOptions
-  ): Promise<Permissionario>;
-  update(
-    id: number,
-    input: UpdatePermissionarioInput,
-    opts?: PermissionarioImageOptions
-  ): Promise<Permissionario>;
-  remove(id: number): Promise<Permissionario>;
-}
+import { prismaVehicleRepository, type VehicleRepository } from "../repositories/vehicle-repository.js";
+import type { PermissionarioInput, UpdatePermissionarioInput } from "../schemas/permissionario-schema.js";
+import { accessService, personRef } from "./access-service.js";
+import { fsImageStorage, type ImageStorage } from "./image-storage-service.js";
+import type { PersonImageOptions } from "./militar-service.js";
 
 export interface PermissionarioServiceOptions {
   repository?: PermissionarioRepository;
+  militares?: MilitarRepository;
+  vehicles?: VehicleRepository;
   imageStorage?: ImageStorage;
+  closePresence?: typeof accessService.closePresence;
 }
 
-function toPermissionarioData(input: CreatePermissionarioInput): PermissionarioData {
-  return {
-    completeName: input.completeName,
-    CPF: input.CPF,
-    local: input.local ?? null,
-    carModel: input.carModel ?? null,
-    licensePlate: input.licensePlate ?? null,
-    color: input.color ?? null,
-    imagePath: null,
-  };
-}
+const orNull = (value: string | null | undefined) => (value ? value : null);
 
-export function createPermissionarioService(
-  options: PermissionarioServiceOptions = {}
-): PermissionarioService {
+export function createPermissionarioService(options: PermissionarioServiceOptions = {}) {
   const repository = options.repository ?? prismaPermissionarioRepository;
+  const militares = options.militares ?? prismaMilitarRepository;
+  const vehicles = options.vehicles ?? prismaVehicleRepository;
   const imageStorage = options.imageStorage ?? fsImageStorage;
+  const closePresence = options.closePresence ?? accessService.closePresence;
+
+  async function mustFind(id: number): Promise<PermissionarioWithVehicles> {
+    const permissionario = await repository.findById(id);
+    if (!permissionario) throw notFound("Permissionário não encontrado");
+    return permissionario;
+  }
+
+  async function checkOtherType(cpf: string) {
+    const militar = await militares.findByCpf(cpf);
+    if (militar?.active) throw conflict("Este CPF já está ativo como militar");
+  }
 
   return {
     list() {
       return repository.findMany();
     },
 
-    async getById(id) {
-      const permissionario = await repository.findById(id);
-      if (!permissionario) throw notFound("Permissionário não encontrado");
-      return permissionario;
-    },
+    getById: mustFind,
 
-    async getByCpf(cpf) {
+    async getByCpf(cpf: string) {
       const permissionario = await repository.findByCpf(cpf);
       if (!permissionario) throw notFound("Permissionário não encontrado");
       return permissionario;
     },
 
-    async create(input, opts = {}) {
-      const existing = await repository.findByCpf(input.CPF);
-      if (existing) throw conflict("CPF já cadastrado");
-
-      const data = toPermissionarioData(input);
-      if (opts.image) {
-        data.imagePath = await imageStorage.savePermissionarioImage(
-          opts.image.buffer
-        );
+    async create(input: PermissionarioInput, vehicle?: NewVehicle, opts: PersonImageOptions = {}) {
+      if (await repository.findByCpf(input.CPF)) throw conflict("CPF já cadastrado");
+      await checkOtherType(input.CPF);
+      if (vehicle) {
+        const existing = await vehicles.findByPlate(vehicle.licensePlate);
+        if (existing) {
+          throw conflict(
+            vehicleOwner(existing)
+              ? "Já existe um veículo com esta placa"
+              : "Veículo já cadastrado sem dono: salve o permissionário sem carro e use \"Vincular veículo existente\""
+          );
+        }
       }
 
-      return repository.create(data);
+      const imagePath = opts.image
+        ? await imageStorage.savePermissionarioImage(opts.image.buffer)
+        : null;
+      return repository.create(
+        {
+          completeName: input.completeName,
+          CPF: input.CPF,
+          local: orNull(input.local),
+          driverLicense: orNull(input.driverLicense),
+          phoneNumber: orNull(input.phoneNumber),
+          imagePath,
+        },
+        vehicle
+      );
     },
 
-    async update(id, input, opts = {}) {
-      const existing = await repository.findById(id);
-      if (!existing) throw notFound("Permissionário não encontrado");
+    async update(id: number, input: UpdatePermissionarioInput, opts: PersonImageOptions = {}) {
+      const existing = await mustFind(id);
+
+      if (input.CPF && input.CPF !== existing.CPF) {
+        if (await repository.findByCpf(input.CPF)) throw conflict("CPF já cadastrado");
+        if (existing.active) await checkOtherType(input.CPF);
+      }
+      if (input.driverLicense === "" && existing.driverLicense && existing.vehicles.length > 0) {
+        throw badRequest("CNH obrigatória para quem tem veículo");
+      }
 
       let imagePath = existing.imagePath;
-      if (opts.image) {
-        if (existing.imagePath) {
-          await imageStorage.deleteImage(existing.imagePath);
-        }
-        imagePath = await imageStorage.savePermissionarioImage(opts.image.buffer);
-      } else if (opts.removeImage) {
-        if (existing.imagePath) {
-          await imageStorage.deleteImage(existing.imagePath);
-        }
-        imagePath = null;
-      }
+      if (opts.image) imagePath = await imageStorage.savePermissionarioImage(opts.image.buffer);
+      else if (opts.removeImage) imagePath = null;
 
-      return repository.update(id, {
-        ...input,
+      const updated = await repository.update(id, {
+        completeName: input.completeName,
+        CPF: input.CPF,
+        ...(input.local === undefined ? {} : { local: orNull(input.local) }),
+        ...(input.driverLicense === undefined ? {} : { driverLicense: orNull(input.driverLicense) }),
+        ...(input.phoneNumber === undefined ? {} : { phoneNumber: orNull(input.phoneNumber) }),
         imagePath,
       });
-    },
-
-    async remove(id) {
-      const existing = await repository.findById(id);
-      if (!existing) throw notFound("Permissionário não encontrado");
-
-      if (existing.imagePath) {
+      if (existing.imagePath && existing.imagePath !== imagePath) {
         await imageStorage.deleteImage(existing.imagePath);
       }
+      return updated;
+    },
 
-      try {
-        return await repository.remove(id);
-      } catch (error) {
-        if (hasPrismaCode(error, "P2025")) throw notFound("Permissionário não encontrado");
-        throw error;
-      }
+    async setActive(id: number, active: boolean, by: string) {
+      const existing = await mustFind(id);
+      if (active) await checkOtherType(existing.CPF);
+      const updated = await repository.update(id, { active });
+      if (!active) await closePresence(personRef("permissionario", existing), by);
+      return updated;
     },
   };
 }
+
+export type PermissionarioService = ReturnType<typeof createPermissionarioService>;
 
 export const permissionarioService = createPermissionarioService();

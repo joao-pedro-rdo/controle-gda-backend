@@ -295,6 +295,9 @@ export function createEntryService(
         color: input.color ?? "",
         phoneNumber: input.phoneNumber ?? null,
         imagePath: input.imagePath ?? null,
+        militarId: originalEntry.militarId ?? null,
+        permissionarioId: originalEntry.permissionarioId ?? null,
+        closesId: originalEntry.id,
       });
 
       await repository.update(originalEntry.id, { exited: true });

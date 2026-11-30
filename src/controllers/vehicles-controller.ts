@@ -1,7 +1,9 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import {
+  activeSchema,
   createVehicleSchema,
+  ownerSchema,
   updateVehicleSchema,
   vehicleIdParamsSchema,
   vehiclePlateParamsSchema,
@@ -38,7 +40,19 @@ export async function updateVehicle(req: FastifyRequest, reply: FastifyReply) {
   return sendSuccess(reply, await vehicleService.update(id, body));
 }
 
-export async function deleteVehicle(req: FastifyRequest, reply: FastifyReply) {
+export async function setVehicleOwner(req: FastifyRequest, reply: FastifyReply) {
   const { id } = parseParams(vehicleIdParamsSchema, req.params);
-  return sendSuccess(reply, await vehicleService.remove(id));
+  const body = parseBody(ownerSchema, req.body);
+  const vehicle = await vehicleService.setOwner(
+    id,
+    { type: body.ownerType, id: body.ownerId },
+    req.user?.login ?? ""
+  );
+  return sendSuccess(reply, vehicle);
+}
+
+export async function setVehicleActive(req: FastifyRequest, reply: FastifyReply) {
+  const { id } = parseParams(vehicleIdParamsSchema, req.params);
+  const { active } = parseBody(activeSchema, req.body);
+  return sendSuccess(reply, await vehicleService.setActive(id, active));
 }

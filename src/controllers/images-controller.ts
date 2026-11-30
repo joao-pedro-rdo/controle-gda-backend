@@ -36,6 +36,15 @@ export async function checkVisitorImageExists(
   return sendSuccess(reply, { exists: true });
 }
 
+export async function getMilitarImage(req: FastifyRequest, reply: FastifyReply) {
+  const { filename } = parseParams(imageFilenameParamsSchema, req.params);
+  if (!isSafeFilename(filename)) throw badRequest("Nome de arquivo inválido");
+
+  const image = readStoredImage("militares", filename);
+  if (!image) throw notFound("Imagem não encontrada");
+  return sendStoredImage(reply, image);
+}
+
 export async function getPermissionarioImage(
   req: FastifyRequest,
   reply: FastifyReply

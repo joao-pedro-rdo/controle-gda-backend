@@ -12,19 +12,95 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Pessoa da OM. Presença (entrada/saída) é da pessoa, independente do veículo.
+model Militar {
+  id            Int        @id @default(autoincrement())
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  completeName  String     @db.VarChar(150)
+  warName       String     @db.VarChar(100)
+  // null = P/G não reconhecido na migração, a S2 completa.
+  pg            String?    @db.VarChar(20)
+  // null = CPF pendente (veículo antigo sem CPF).
+  CPF           String?    @unique @db.VarChar(11)
+  driverLicense String?    @db.VarChar(30)
+  company       String?    @db.VarChar(10)
+  section       String?    @db.VarChar(50)
+  phoneNumber   String?    @db.VarChar(30)
+  imagePath     String?
+  active        Boolean    @default(true)
+  vehicles      Vehicles[]
+  entries       Entry[]
+}
+
+// Dono: no máximo um militar OU um permissionário (CHECK na migração).
 model Vehicles {
-  id            Int       @id @default(autoincrement())
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  completeName  String    @db.VarChar(150)
-  tagName       String    @db.VarChar(100)
-  carModel      String    @db.VarChar(50)
-  licensePlate  String    @db.VarChar(10)
-  color         String    @db.VarChar(20)
-  driverLicense String    @db.VarChar(30)
-  idNumber      String    @db.VarChar(30)
-  company       String    @db.VarChar(10)
-  section       String    @db.VarChar(50)
+  id              Int       @id @default(autoincrement())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  carModel        String    @db.VarChar(50)
+  licensePlate    String    @db.VarChar(10)
+  color           String    @db.VarChar(20)
+  active          Boolean   @default(true)
+  militarId       Int?
+  militar         Militar?  @relation(fields: [militarId], references: [id], onDelete: SetNull)
+  permissionarioId Int?
+  permissionario  Permissionario? @relation(fields: [permissionarioId], references: [id], onDelete: SetNull)
+  // Legado: dados do dono de antes da entidade Militar. Mantidos até rodar
+  // `npm run migrate:militares`; cadastros novos deixam vazio.
+  completeName    String?   @db.VarChar(150)
+  tagName         String?   @db.VarChar(100)
+  driverLicense   String?   @db.VarChar(30)
+  idNumber        String?   @db.VarChar(30)
+  company         String?   @db.VarChar(10)
+  section         String?   @db.VarChar(50)
+  movements       VehicleMovement[]
+  ownerChanges    VehicleOwnerChange[]
+
+  @@index([militarId])
+  @@index([permissionarioId])
+  @@index([licensePlate])
+}
+
+// Entrada/Saída de veículo, separada da presença do dono.
+model VehicleMovement {
+  id           Int       @id @default(autoincrement())
+  time         DateTime  @default(now())
+  type         String    @db.VarChar(10)
+  medium       String    @db.VarChar(10)
+  vehicleId    Int?
+  vehicle      Vehicles? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  // Cópia dos dados no momento do registro.
+  licensePlate String    @db.VarChar(10)
+  carModel     String    @db.VarChar(50)
+  color        String    @db.VarChar(20)
+  ownerType    String?   @db.VarChar(20)
+  ownerName    String?   @db.VarChar(250)
+  registeredBy String?   @db.VarChar(100)
+  exited       Boolean   @default(false)
+  // SAIDA_NAO_REGISTRADA quando encerrada sem leitura de saída.
+  closeReason  String?   @db.VarChar(30)
+  closedAt     DateTime?
+  closedBy     String?   @db.VarChar(100)
+  // Entrada que este registro encerrou (usado pelo Desfazer).
+  closesId     Int?
+  cancelledAt  DateTime?
+  cancelledBy  String?   @db.VarChar(100)
+
+  @@index([vehicleId, time])
+  @@index([time])
+}
+
+model VehicleOwnerChange {
+  id            Int      @id @default(autoincrement())
+  createdAt     DateTime @default(now())
+  vehicleId     Int
+  vehicle       Vehicles @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  previousOwner String?  @db.VarChar(250)
+  newOwner      String?  @db.VarChar(250)
+  changedBy     String   @db.VarChar(100)
+
+  @@index([vehicleId])
 }
 
 model Permissionario {
@@ -37,12 +113,17 @@ model Permissionario {
   idNumber      String?   @db.VarChar(30)
   CPF           String    @db.VarChar(11) @unique
   local         String?   @db.VarChar(100)
+  driverLicense String?   @db.VarChar(30)
+  phoneNumber   String?   @db.VarChar(30)
+  active        Boolean   @default(true)
+  // Legado: o carro agora é um Vehicles vinculado (`migrate:militares`).
   carModel      String?   @db.VarChar(50)
   licensePlate  String?   @db.VarChar(10)
   color         String?   @db.VarChar(20)
   imagePath     String?
+  vehicles      Vehicles[]
+  entries       Entry[]
 }
-
 
 model Entry {
   id            Int       @id @default(autoincrement())
@@ -62,6 +143,22 @@ model Entry {
   exited        Boolean?
   phoneNumber   String?
   imagePath     String?
+  militarId     Int?
+  militar       Militar?  @relation(fields: [militarId], references: [id], onDelete: SetNull)
+  permissionarioId Int?
+  permissionario Permissionario? @relation(fields: [permissionarioId], references: [id], onDelete: SetNull)
+  // qr | manual (só registros do leitor)
+  medium        String?   @db.VarChar(10)
+  registeredBy  String?   @db.VarChar(100)
+  closeReason   String?   @db.VarChar(30)
+  closedAt      DateTime?
+  closedBy      String?   @db.VarChar(100)
+  closesId      Int?
+  cancelledAt   DateTime?
+  cancelledBy   String?   @db.VarChar(100)
+
+  @@index([militarId, time])
+  @@index([permissionarioId, time])
 }
 
 model Viatura {

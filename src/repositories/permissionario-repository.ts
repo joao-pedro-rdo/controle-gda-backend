@@ -1,51 +1,56 @@
-import type { Permissionario } from "@prisma/client";
+import type { Permissionario, Vehicles } from "@prisma/client";
 
 import { prisma } from "../lib/prisma.js";
+import type { NewVehicle } from "./militar-repository.js";
 
 export interface PermissionarioData {
   completeName: string;
   CPF: string;
   local: string | null;
-  carModel: string | null;
-  licensePlate: string | null;
-  color: string | null;
+  driverLicense: string | null;
+  phoneNumber: string | null;
   imagePath: string | null;
 }
 
+export type PermissionarioWithVehicles = Permissionario & { vehicles: Vehicles[] };
+
 export interface PermissionarioRepository {
-  findMany(): Promise<Permissionario[]>;
-  findById(id: number): Promise<Permissionario | null>;
-  findByCpf(cpf: string): Promise<Permissionario | null>;
-  create(data: PermissionarioData): Promise<Permissionario>;
+  findMany(): Promise<PermissionarioWithVehicles[]>;
+  findById(id: number): Promise<PermissionarioWithVehicles | null>;
+  findByCpf(cpf: string): Promise<PermissionarioWithVehicles | null>;
+  create(
+    data: PermissionarioData,
+    vehicle?: NewVehicle
+  ): Promise<PermissionarioWithVehicles>;
   update(
     id: number,
-    data: Partial<PermissionarioData>
-  ): Promise<Permissionario>;
-  remove(id: number): Promise<Permissionario>;
+    data: Partial<PermissionarioData> & { active?: boolean }
+  ): Promise<PermissionarioWithVehicles>;
 }
+
+const include = { vehicles: { orderBy: { id: "asc" as const } } };
 
 export const prismaPermissionarioRepository: PermissionarioRepository = {
   findMany() {
-    return prisma.permissionario.findMany();
+    return prisma.permissionario.findMany({ include, orderBy: { completeName: "asc" } });
   },
 
   findById(id) {
-    return prisma.permissionario.findUnique({ where: { id } });
+    return prisma.permissionario.findUnique({ where: { id }, include });
   },
 
   findByCpf(cpf) {
-    return prisma.permissionario.findFirst({ where: { CPF: cpf } });
+    return prisma.permissionario.findFirst({ where: { CPF: cpf }, include });
   },
 
-  create(data) {
-    return prisma.permissionario.create({ data });
+  create(data, vehicle) {
+    return prisma.permissionario.create({
+      data: { ...data, ...(vehicle ? { vehicles: { create: vehicle } } : {}) },
+      include,
+    });
   },
 
   update(id, data) {
-    return prisma.permissionario.update({ where: { id }, data });
-  },
-
-  remove(id) {
-    return prisma.permissionario.delete({ where: { id } });
+    return prisma.permissionario.update({ where: { id }, data, include });
   },
 };

@@ -12,6 +12,7 @@
     "prisma:migrate": "npx prisma migrate deploy",
     "prisma:studio": "npx prisma studio",
     "normalize:documents": "tsx src/scripts/normalize-documents.ts",
+    "migrate:militares": "tsx src/scripts/migrate-militares.ts",
     "encrypt:permissionario-images": "tsx src/scripts/encrypt-permissionario-images.ts"
   },
   "dependencies": {
