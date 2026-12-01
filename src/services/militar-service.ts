@@ -1,4 +1,4 @@
-import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { conflict, notFound } from "../lib/errors.js";
 import { vehicleOwner } from "../lib/owner.js";
 import type { UploadedImage } from "../lib/multipart.js";
 import {
@@ -95,7 +95,6 @@ export function createMilitarService(options: MilitarServiceOptions = {}) {
           warName: input.warName,
           pg: input.pg,
           CPF: input.CPF,
-          driverLicense: orNull(input.driverLicense),
           company: orNull(input.company),
           section: orNull(input.section),
           phoneNumber: orNull(input.phoneNumber),
@@ -110,7 +109,7 @@ export function createMilitarService(options: MilitarServiceOptions = {}) {
     async update(
       id: number,
       input: UpdateMilitarInput,
-      opts: PersonImageOptions = {}
+      opts: PersonImageOptions & { allowMerge?: boolean } = {}
     ): Promise<MilitarWithVehicles & { mergedInto?: number }> {
       const existing = await mustFind(id);
 
@@ -118,14 +117,14 @@ export function createMilitarService(options: MilitarServiceOptions = {}) {
         const other = await repository.findByCpf(input.CPF);
         if (other) {
           if (existing.CPF) throw conflict("CPF já cadastrado em outro militar");
+          if (opts.allowMerge === false) {
+            throw conflict("CPF já cadastrado em outro militar: para unificar os dois, edite pela tela");
+          }
           await closePresence(personRef("militar", existing), "unificação de cadastro");
           await repository.merge(existing.id, other.id);
           return { ...(await mustFind(other.id)), mergedInto: other.id };
         }
         if (existing.active) await checkOtherType(input.CPF);
-      }
-      if (input.driverLicense === "" && existing.driverLicense && existing.vehicles.length > 0) {
-        throw badRequest("CNH obrigatória para quem tem veículo");
       }
 
       let imagePath = existing.imagePath;
@@ -137,7 +136,6 @@ export function createMilitarService(options: MilitarServiceOptions = {}) {
         warName: input.warName,
         pg: input.pg,
         CPF: input.CPF,
-        ...(input.driverLicense === undefined ? {} : { driverLicense: orNull(input.driverLicense) }),
         ...(input.company === undefined ? {} : { company: orNull(input.company) }),
         ...(input.section === undefined ? {} : { section: orNull(input.section) }),
         ...(input.phoneNumber === undefined ? {} : { phoneNumber: orNull(input.phoneNumber) }),

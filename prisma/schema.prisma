@@ -23,7 +23,6 @@ model Militar {
   pg            String?    @db.VarChar(20)
   // null = CPF pendente (veículo antigo sem CPF).
   CPF           String?    @unique @db.VarChar(11)
-  driverLicense String?    @db.VarChar(30)
   company       String?    @db.VarChar(10)
   section       String?    @db.VarChar(50)
   phoneNumber   String?    @db.VarChar(30)
@@ -50,7 +49,6 @@ model Vehicles {
   // `npm run migrate:militares`; cadastros novos deixam vazio.
   completeName    String?   @db.VarChar(150)
   tagName         String?   @db.VarChar(100)
-  driverLicense   String?   @db.VarChar(30)
   idNumber        String?   @db.VarChar(30)
   company         String?   @db.VarChar(10)
   section         String?   @db.VarChar(50)
@@ -113,7 +111,6 @@ model Permissionario {
   idNumber      String?   @db.VarChar(30)
   CPF           String    @db.VarChar(11) @unique
   local         String?   @db.VarChar(100)
-  driverLicense String?   @db.VarChar(30)
   phoneNumber   String?   @db.VarChar(30)
   active        Boolean   @default(true)
   // Legado: o carro agora é um Vehicles vinculado (`migrate:militares`).

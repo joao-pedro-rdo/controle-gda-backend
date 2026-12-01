@@ -40,7 +40,7 @@ export type BlockReason =
   | "DONO_INATIVO";
 
 export interface ScanWarning {
-  code: "SEM_SAIDA" | "SEM_ENTRADA" | "CPF_PENDENTE" | "CNH_PENDENTE" | "NAO_MIGRADO";
+  code: "SEM_SAIDA" | "SEM_ENTRADA" | "CPF_PENDENTE" | "NAO_MIGRADO";
   since?: Date;
 }
 
@@ -251,7 +251,6 @@ export function createAccessService(options: AccessServiceOptions = {}) {
     if (!isExit && open) base.warnings.push({ code: "SEM_SAIDA", since: open.time });
     if (isExit && !open) base.warnings.push({ code: "SEM_ENTRADA" });
     if (owner?.type === "legado") base.warnings.push({ code: "NAO_MIGRADO" });
-    else if (owner?.cnhPending) base.warnings.push({ code: "CNH_PENDENTE" });
 
     const movement = await repository.saveMovement(
       {

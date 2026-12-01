@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   cpfDigits,
   longText,
-  optionalCnhDigits,
   personName,
   phoneText,
   shortText,
@@ -77,20 +76,6 @@ describe("text rules", () => {
       }
     });
   });
-
-  describe("optionalCnhDigits", () => {
-    it("accepts empty or 11 digits and returns digits", () => {
-      expect(optionalCnhDigits.parse("")).toBe("");
-      expect(optionalCnhDigits.parse("0123 4567 890")).toBe("01234567890");
-    });
-
-    it.each(["1234567890", "123456789012", "1234567890A", "11111111111"])(
-      "rejects %s",
-      (value) => {
-        expect(optionalCnhDigits.safeParse(value).success).toBe(false);
-      }
-    );
-  });
 });
 
 describe("schemas using text rules", () => {
@@ -99,20 +84,17 @@ describe("schemas using text rules", () => {
     warName: "Ávila",
     pg: "3º Sgt",
     CPF: "529.982.247-25",
-    driverLicense: "012.345.678-90",
   };
 
-  it("militar stores CPF and CNH as digits", () => {
+  it("militar stores CPF as digits", () => {
     expect(createMilitarSchema.parse(militar)).toMatchObject({
       CPF: "52998224725",
-      driverLicense: "01234567890",
     });
   });
 
   it.each([
     ["completeName", "João <script>"],
     ["warName", "Ávila;"],
-    ["driverLicense", "123"],
     ["CPF", "abc"],
   ])("militar rejects invalid %s", (field, value) => {
     expect(createMilitarSchema.safeParse({ ...militar, [field]: value }).success).toBe(false);
@@ -122,7 +104,6 @@ describe("schemas using text rules", () => {
     const result = createPermissionarioSchema.safeParse({
       completeName: "Maria Souza",
       CPF: "529.982.247-25",
-      driverLicense: "01234567890",
       vehiclePlate: "XX",
       vehicleModel: "Gol",
       vehicleColor: "Prata",

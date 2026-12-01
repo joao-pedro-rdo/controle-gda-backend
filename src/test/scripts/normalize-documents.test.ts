@@ -30,11 +30,6 @@ describe("normalize-documents planValue", () => {
     });
   });
 
-  it("handles CNH", () => {
-    expect(planValue("cnh", 4, "driverLicense", "0123 4567 890")?.to).toBe("01234567890");
-    expect(planValue("cnh", 5, "driverLicense", "123")?.to).toBeUndefined();
-  });
-
   it("normalizes plates and keeps invalid ones", () => {
     expect(planValue("plate", 6, "licensePlate", "abc-1234")?.to).toBe("ABC1234");
     expect(planValue("plate", 7, "licensePlate", "BRA2E19")).toBeNull();

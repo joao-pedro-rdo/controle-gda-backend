@@ -3,7 +3,6 @@ import { z } from "zod";
 import { parsePg } from "../lib/pg.js";
 import {
   cpfDigits,
-  optionalCnhDigits,
   personName,
   phoneText,
   requiredShortText,
@@ -30,7 +29,6 @@ export const militarFields = {
   warName: requiredShortText("Nome de guerra", 100),
   pg: pgField,
   CPF: cpfDigits,
-  driverLicense: optionalCnhDigits.optional().default(""),
   company: shortText("Esquadrão", 10).optional().default(""),
   section: shortText("Seção de lotação", 50).optional().default(""),
   phoneNumber: phoneText("Telefone", 30).optional().default(""),
@@ -48,7 +46,6 @@ export const updateMilitarSchema = z
     warName: militarFields.warName.optional(),
     pg: militarFields.pg.optional(),
     CPF: militarFields.CPF.optional(),
-    driverLicense: optionalCnhDigits.optional(),
     company: shortText("Esquadrão", 10).optional(),
     section: shortText("Seção de lotação", 50).optional(),
     phoneNumber: phoneText("Telefone", 30).optional(),

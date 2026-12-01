@@ -14,6 +14,11 @@ export default async function routes(fastify: FastifyInstance) {
 
   // Detalhes e escritas restritos ao perfil S2
   fastify.get(
+    "/permissionarios/export-csv",
+    { preHandler: verifyS2Role },
+    CsvImportController.exportPermissionarios
+  );
+  fastify.get(
     "/permissionarios/:id",
     { preHandler: verifyS2Role },
     PermissionarioController.getById

@@ -12,7 +12,6 @@ export interface OwnedVehicle {
     warName: string;
     pg: string | null;
     CPF: string | null;
-    driverLicense: string | null;
     imagePath: string | null;
     active: boolean;
   } | null;
@@ -20,14 +19,12 @@ export interface OwnedVehicle {
     id: number;
     completeName: string;
     CPF: string;
-    driverLicense: string | null;
     imagePath: string | null;
     active: boolean;
   } | null;
   completeName?: string | null;
   tagName?: string | null;
   idNumber?: string | null;
-  driverLicense?: string | null;
 }
 
 export interface VehicleOwner {
@@ -38,7 +35,6 @@ export interface VehicleOwner {
   cpf: string | null;
   active: boolean;
   imagePath: string | null;
-  cnhPending: boolean;
 }
 
 export function militarLabel(m: { pg: string | null; warName: string }): string {
@@ -56,7 +52,6 @@ export function vehicleOwner(vehicle: OwnedVehicle): VehicleOwner | null {
       cpf: m.CPF,
       active: m.active,
       imagePath: m.imagePath,
-      cnhPending: !m.driverLicense,
     };
   }
   if (vehicle.permissionario) {
@@ -69,7 +64,6 @@ export function vehicleOwner(vehicle: OwnedVehicle): VehicleOwner | null {
       cpf: p.CPF,
       active: p.active,
       imagePath: p.imagePath,
-      cnhPending: !p.driverLicense,
     };
   }
   const legacyName = vehicle.tagName?.trim() || vehicle.completeName?.trim();
@@ -82,6 +76,5 @@ export function vehicleOwner(vehicle: OwnedVehicle): VehicleOwner | null {
     cpf: digitsOnly(vehicle.idNumber ?? "") || null,
     active: true,
     imagePath: null,
-    cnhPending: !vehicle.driverLicense,
   };
 }

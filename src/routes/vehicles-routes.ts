@@ -8,6 +8,11 @@ export default async function routes(fastify: FastifyInstance) {
   // Consultas exigem sessão: devolvem CPF do dono (a Guarda usa a busca por placa)
   fastify.get("/vehicles", { preHandler: verifyToken }, VehiclesController.listVehicles);
   fastify.get(
+    "/vehicles/export-csv",
+    { preHandler: verifyS2Role },
+    CsvImportController.exportVehicles
+  );
+  fastify.get(
     "/vehicles/:id",
     { preHandler: verifyToken },
     VehiclesController.getVehicleById
