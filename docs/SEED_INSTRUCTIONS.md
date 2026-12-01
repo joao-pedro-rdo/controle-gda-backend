@@ -12,100 +12,36 @@ npm install --save-dev @faker-js/faker
 
 ### Opção 1: Popular do Zero
 
-Se você quer limpar tudo e começar do zero:
+Apaga cadastros, entradas, veículos e agendamentos e popula de novo. Mantém usuários e
+seções de destino. Digite o nome do banco (`POSTGRES_DB`) para confirmar:
 
-```powershell
-# 1. Resetar o banco (CUIDADO: Apaga tudo!)
-npx prisma migrate reset --force
-
-# 2. Executar o seed
-node prisma/seed-faker.js
+```bash
+CONFIRMA_APAGAR=<nome do banco> npx tsx prisma/seed-faker.js --reset
 ```
 
-### Opção 2: Adicionar Dados ao Banco Existente
+### Opção 2: Popular um banco vazio
 
-Se você só quer adicionar mais dados:
-
-```powershell
-node prisma/seed-faker.js
+```bash
+npx tsx prisma/seed-faker.js
 ```
+
+Em um banco que já tem cadastros, o script recusa sem `--reset`.
 
 ## 📊 O Que Será Criado?
 
-O script `seed-faker.js` vai criar:
-
-| Entidade                    | Quantidade | Descrição                                         |
-| --------------------------- | ---------- | ------------------------------------------------- |
-| **Usuários**                | 3          | s2, guarda, scmt (todos com senha: teste123)      |
-| **Veículos**                | 50         | Veículos de militares cadastrados                 |
-| **Permissionários**         | 30         | Trabalhadores com acesso regular                  |
-| **Pessoas Não Autorizadas** | 10         | Lista de pessoas proibidas                        |
-| **Motoristas**              | 20         | Motoristas habilitados                            |
-| **Viaturas**                | 15         | Veículos militares                                |
-| **Missões**                 | 25         | Missões cadastradas (ativas e inativas)           |
-| **Entradas**                | 150        | 80 visitantes + 40 permissionários + 30 militares |
+| Entidade | Quantidade | Descrição |
+| --- | --- | --- |
+| **Usuários** | 4 | s2, guarda, scmt, sfpc (só os que não existirem) |
+| **Militares** | 4 | Um com carro, um dentro há mais de 24h, um inativo, um com pendências |
+| **Permissionários** | 4 | Dois dentro, um que já saiu, um não autorizado |
+| **Não autorizados** | 4 | Um deles é permissionário com carro |
+| **Visitantes** | 4 | De carro dentro, a pé dentro, já saiu, veio duas vezes |
+| **Agendamentos** | 4 | Vencido, hoje, amanhã, em 3 dias |
+| **Veículos** | 9 | Um por situação: normal, sem dono, inativo, cadastro antigo, CNH pendente |
 
 ## 🔐 Credenciais Geradas
 
-Após executar o seed, você terá 3 usuários para testar:
-
-```
-Login: s2        | Senha: teste123 | Role: S2
-Login: guarda    | Senha: teste123 | Role: Guarda
-Login: scmt      | Senha: teste123 | Role: Scmt
-```
-
-## 🎲 Dados Gerados
-
-### Placas de Veículos
-
-- Formato antigo: `ABC-1234`
-- Formato Mercosul: `ABC1D23`
-
-### Nomes
-
-- Nomes brasileiros realistas (Faker locale pt_BR)
-
-### Telefones
-
-- Formato: `(XX) XXXXX-XXXX`
-
-### Datas
-
-- Entradas: Entre dezembro/2024 e hoje
-- Missões: Entre janeiro/2024 e hoje
-
-### Status Realistas
-
-- ~40% das entradas ainda não saíram (pessoas dentro)
-- ~30% das missões ainda estão ativas
-- ~30% dos permissionários não têm carro
-
-## 🔧 Customizações
-
-### Alterar Quantidades
-
-Edite as linhas no `seed-faker.js`:
-
-```javascript
-for (let i = 0; i < 50; i++) {
-  // ← Altere o número aqui
-  // criar veículos
-}
-```
-
-### Adicionar Novos Dados
-
-Você pode adicionar mais modelos nas arrays:
-
-```javascript
-const carModels = [
-  "Gol",
-  "Civic",
-  "Corolla",
-  "SEU_MODELO_AQUI", // ← Adicione aqui
-];
-```
+Todos com a senha `teste123`: `s2` (S2), `guarda` (Guarda), `scmt` (Scmt), `sfpc` (SFPC).
 
 ## 📈 Métricas do Prometheus
 

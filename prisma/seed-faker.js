@@ -1,4 +1,4 @@
-// Popula um banco de TESTE com dados fictícios.
+// Popula um banco de TESTE com poucos dados fictícios (cerca de 4 por tipo).
 //
 //   npx tsx prisma/seed-faker.js                 só acrescenta (exige banco sem cadastros)
 //   CONFIRMA_APAGAR=<nome do banco> npx tsx prisma/seed-faker.js --reset
@@ -19,9 +19,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const prisma = new PrismaClient();
 
 const HOUR = 3600 * 1000;
-const DAYS = 3;
 const now = new Date();
-const start = new Date(now.getTime() - DAYS * 24 * HOUR);
 const hoursAgo = (hours) => new Date(now.getTime() - hours * HOUR);
 const pick = (list) => faker.helpers.arrayElement(list);
 const chance = (probability) => Math.random() < probability;
@@ -116,39 +114,11 @@ function photo(folder, prefix) {
   return `/uploads/${folder}/${file}.encrypted`;
 }
 
-// Entradas e saídas alternadas, sem sobrepor. `open`: termina dentro.
-function timeline({ open, sessions = faker.number.int({ min: 2, max: 4 }) }) {
-  const points = Array.from({ length: sessions * 2 }, () =>
-    faker.date.between({ from: start, to: new Date(now.getTime() - HOUR) }).getTime()
-  ).sort((a, b) => a - b);
-  const list = [];
-  for (let i = 0; i < points.length; i += 2) {
-    const last = i + 2 === points.length;
-    list.push({
-      entry: new Date(points[i]),
-      exit: last && open ? null : new Date(points[i + 1]),
-      // De vez em quando a Guarda esquece a saída.
-      missed: !last && chance(0.08),
-    });
-  }
-  return list;
-}
-
-const CLOSED = (at) => ({ exited: true, closeReason: "SAIDA_NAO_REGISTRADA", closedAt: at, closedBy: "guarda" });
-
 // Grava a linha do tempo em Entry (pessoa) ou VehicleMovement (veículo).
 async function record(table, base, sessions) {
-  for (const [index, session] of sessions.entries()) {
-    const next = sessions[index + 1];
-    const exited = !session.missed && session.exit;
-    const entry = await table.create({
-      data: {
-        ...base,
-        type: "Entrada",
-        time: session.entry,
-        ...(session.missed ? CLOSED(next.entry) : { exited: Boolean(exited) }),
-      },
-    });
+  for (const session of sessions) {
+    const exited = Boolean(session.exit);
+    const entry = await table.create({ data: { ...base, type: "Entrada", time: session.entry, exited } });
     if (exited) await table.create({ data: { ...base, type: "Saída", time: session.exit, closesId: entry.id } });
   }
 }
@@ -281,64 +251,47 @@ async function main() {
 
   await seedFixtures(militarPhoto, permissionarioPhoto);
 
-  // Militares: 0, 1 ou 2 carros; alguns dentro.
-  for (let i = 0; i < 50; i++) {
-    const cars = Array.from({ length: pick([0, 1, 1, 1, 2]) }, () => car());
-    const militar = await prisma.militar.create({
-      data: militarData({
-        driverLicense: cars.length > 0 || chance(0.5) ? cnh() : null,
-        imagePath: chance(0.5) ? militarPhoto : null,
-        vehicles: { create: cars },
-      }),
-      ...withVehicles,
-    });
-    await recordMilitar(militar, timeline({ open: chance(0.3) }));
-    for (const vehicle of militar.vehicles) {
-      await recordVehicle(vehicle, "militar", label(militar), timeline({ open: chance(0.3) }));
-    }
-  }
+  // Os 4 militares vêm dos cadastros fixos. Permissionários: 2 fixos e mais 2,
+  // um a pé dentro da OM e um com carro que já saiu.
+  const pedestrian = await prisma.permissionario.create({ data: permissionarioData({ driverLicense: null }) });
+  await recordPermissionario(pedestrian, [{ entry: hoursAgo(2), exit: null }]);
 
-  for (let i = 0; i < 25; i++) {
-    const cars = chance(0.6) ? [car()] : [];
-    const permissionario = await prisma.permissionario.create({
-      data: permissionarioData({
-        driverLicense: cars.length > 0 ? cnh() : null,
-        imagePath: chance(0.5) ? permissionarioPhoto : null,
-        vehicles: { create: cars },
-      }),
-      ...withVehicles,
-    });
-    await recordPermissionario(permissionario, timeline({ open: chance(0.25) }));
-    for (const vehicle of permissionario.vehicles) {
-      await recordVehicle(vehicle, "permissionario", permissionario.completeName, timeline({ open: chance(0.25) }));
-    }
-  }
+  const driver = await prisma.permissionario.create({
+    data: permissionarioData({ imagePath: permissionarioPhoto, vehicles: { create: car() } }),
+    ...withVehicles,
+  });
+  await recordPermissionario(driver, [{ entry: hoursAgo(26), exit: hoursAgo(20) }]);
+  await recordVehicle(driver.vehicles[0], "permissionario", driver.completeName, [{ entry: hoursAgo(26), exit: hoursAgo(20) }]);
 
-  for (let i = 0; i < 9; i++) {
+  // Com o Carlos Pires dos cadastros fixos, são 4 não autorizados.
+  for (let i = 0; i < 3; i++) {
     await prisma.pessoaNaoAutorizada.create({
       data: { nome: fullName(), CPF: cpf(), observacao: "Registro fictício de teste." },
     });
   }
 
-  // Visitantes: alguns voltam (autopreenchimento por CPF) e alguns vêm a pé.
-  for (let i = 0; i < 60; i++) {
-    const onFoot = chance(0.25);
-    const vehicle = onFoot ? { licensePlate: "", carModel: "", color: "" } : car();
+  // Visitantes: de carro dentro, a pé dentro, já saiu, e um que veio duas vezes
+  // (autopreenchimento por CPF).
+  const ON_FOOT = { licensePlate: "", carModel: "", color: "" };
+  const visitors = [
+    { vehicle: car(), sessions: [{ entry: hoursAgo(1), exit: null }] },
+    { vehicle: ON_FOOT, sessions: [{ entry: hoursAgo(2), exit: null }] },
+    { vehicle: car(), sessions: [{ entry: hoursAgo(6), exit: hoursAgo(4) }] },
+    { vehicle: car(), sessions: [{ entry: hoursAgo(50), exit: hoursAgo(48) }, { entry: hoursAgo(8), exit: hoursAgo(7) }] },
+  ];
+  for (const { vehicle, sessions } of visitors) {
     await record(
       prisma.entry,
       {
         isVisitor: true, isPermissionario: false, name: fullName(), idNumber: cpf(), ...vehicle, target: pick(SECTIONS),
         contactPerson: fullName(), phoneNumber: phone(), imagePath: visitorPhoto,
       },
-      timeline({ open: chance(0.15), sessions: pick([1, 1, 2]) }).map((session) => ({ ...session, missed: false }))
+      sessions
     );
   }
 
-  // Agendamentos: vencidos, de hoje e futuros.
-  const offsets = [-30, -26, 0.5, 1, 1.5, 2, 24, 30, 48, 72, 120, 168];
-  for (const hours of offsets) {
-    const onFoot = chance(0.25);
-    const vehicle = onFoot ? { licensePlate: "", carModel: "", color: "" } : car();
+  // Agendamentos: vencido, hoje (daqui a 1 hora), amanhã a pé e em 3 dias.
+  for (const [hours, vehicle] of [[-26, car()], [1, car()], [24, ON_FOOT], [72, car()]]) {
     await prisma.entry.create({
       data: {
         type: "Entrada", isVisitor: true, isPermissionario: false, isScheduled: true,
@@ -354,6 +307,7 @@ async function main() {
   console.log(`  Militares: ${await count("militar")} (dentro: ${await count("entry", { ...inside, militarId: { not: null } })})`);
   console.log(`  Permissionários: ${await count("permissionario")} (dentro: ${await count("entry", { ...inside, permissionarioId: { not: null } })})`);
   console.log(`  Veículos: ${await count("vehicles")} (dentro: ${await count("vehicleMovement", { type: "Entrada", exited: false })})`);
+  console.log(`  Não autorizados: ${await count("pessoaNaoAutorizada")}`);
   console.log(`  Visitantes dentro: ${await count("entry", { ...inside, isVisitor: true })}`);
   console.log(`  Agendamentos: ${await count("entry", { isScheduled: true })}`);
   console.log(`  Registros: ${await count("entry")} de pessoas, ${await count("vehicleMovement")} de veículos`);
