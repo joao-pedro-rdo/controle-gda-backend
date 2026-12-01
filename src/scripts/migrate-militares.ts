@@ -13,7 +13,6 @@
 import { prisma } from "../lib/prisma.js";
 import { digitsOnly, isValidCpf } from "../lib/cpf.js";
 import { splitTagName } from "../lib/pg.js";
-import { isValidCnhNumber } from "../lib/text-rules.js";
 import { isValidPlate } from "../schemas/vehicles-schema.js";
 import { normalizePlateValue } from "./normalize-documents.js";
 
@@ -23,7 +22,6 @@ export interface LegacyVehicle {
   licensePlate: string;
   completeName: string | null;
   tagName: string | null;
-  driverLicense: string | null;
   idNumber: string | null;
   company: string | null;
   section: string | null;
@@ -47,7 +45,6 @@ export interface MilitarPlan {
     warName: string;
     pg: string | null;
     CPF: string | null;
-    driverLicense: string | null;
     company: string | null;
     section: string | null;
   };
@@ -72,11 +69,6 @@ const text = (value: string | null | undefined) => (value ?? "").trim();
 // O CSV antigo gravava "N/A" no que faltava.
 const textOrNull = (value: string | null | undefined) => text(value).replace(/^n\/?a$/i, "") || null;
 
-function cnhOrNull(value: string | null | undefined): string | null {
-  const digits = digitsOnly(text(value));
-  return isValidCnhNumber(digits) ? digits : null;
-}
-
 function militarData(vehicle: LegacyVehicle, cpf: string | null): MilitarPlan["data"] {
   const { pg, warName } = splitTagName(text(vehicle.tagName) || text(vehicle.completeName));
   return {
@@ -84,7 +76,6 @@ function militarData(vehicle: LegacyVehicle, cpf: string | null): MilitarPlan["d
     warName,
     pg,
     CPF: cpf,
-    driverLicense: cnhOrNull(vehicle.driverLicense),
     company: textOrNull(vehicle.company),
     section: textOrNull(vehicle.section),
   };
@@ -105,7 +96,6 @@ export function planMigration(
 
   const review = (data: MilitarPlan["data"], label: string) => {
     if (!data.pg) plan.pending.push(`${label}: P/G não reconhecido em "${data.warName}"`);
-    if (!data.driverLicense) plan.pending.push(`${label}: CNH pendente`);
   };
 
   for (const vehicle of vehicles) {
@@ -137,7 +127,6 @@ export function planMigration(
       (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()
     );
     const data = militarData(newest, cpf);
-    data.driverLicense ??= older.map((v) => cnhOrNull(v.driverLicense)).find(Boolean) ?? null;
     const label = `Militar ${text(newest.tagName) || data.completeName} (${placas})`;
 
     const fields = ["completeName", "tagName", "company", "section"] as const;
@@ -180,7 +169,6 @@ export function planMigration(
       carModel: text(p.carModel) || "Não informado",
       color: text(p.color) || "Não informada",
     });
-    plan.pending.push(`Permissionário ${p.completeName} (${licensePlate}): CNH pendente`);
   }
 
   return plan;

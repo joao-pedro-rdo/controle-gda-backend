@@ -85,10 +85,7 @@ export function createVehicleService(options: VehicleServiceOptions = {}) {
         throw conflict("Já existe um veículo com esta placa");
       }
       const ref: OwnerRef = { type: input.ownerType, id: input.ownerId };
-      const owner = await loadOwner(ref);
-      if (owner.cnhPending) {
-        throw badRequest("Cadastre a CNH do dono antes de incluir o veículo");
-      }
+      await loadOwner(ref);
       return toView(
         await repository.create(
           { licensePlate: input.licensePlate, carModel: input.carModel, color: input.color },
@@ -97,7 +94,7 @@ export function createVehicleService(options: VehicleServiceOptions = {}) {
       );
     },
 
-    // Importação CSV: pode nascer sem dono, e aceita dono com CNH pendente.
+    // Importação CSV: pode nascer sem dono.
     async importOne(data: VehicleData, owner: OwnerRef | null): Promise<void> {
       if (await repository.findByPlate(data.licensePlate)) {
         throw conflict("Veículo já cadastrado com esta placa");

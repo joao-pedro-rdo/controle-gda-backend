@@ -75,7 +75,6 @@ type EmbeddedVehicle = {
   vehiclePlate?: string;
   vehicleModel?: string;
   vehicleColor?: string;
-  driverLicense?: string | null;
 };
 
 export function checkEmbeddedVehicle(data: EmbeddedVehicle, ctx: z.RefinementCtx) {
@@ -85,7 +84,6 @@ export function checkEmbeddedVehicle(data: EmbeddedVehicle, ctx: z.RefinementCtx
     ["vehiclePlate", "Placa obrigatória"],
     ["vehicleModel", "Modelo obrigatório"],
     ["vehicleColor", "Cor obrigatória"],
-    ["driverLicense", "CNH obrigatória para quem tem veículo"],
   ];
   for (const [field, message] of required) {
     if (!data[field]) ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [field] });

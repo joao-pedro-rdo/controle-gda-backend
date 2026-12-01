@@ -5,6 +5,9 @@ import { badRequest } from "../lib/errors.js";
 import { sendSuccess } from "../lib/http.js";
 import {
   decodeCsv,
+  exportMilitaresCsv,
+  exportPermissionariosCsv,
+  exportVehiclesCsv,
   importMilitaresCsv,
   importPermissionariosCsv,
   importVehiclesCsv,
@@ -28,13 +31,28 @@ async function readCsv(req: FastifyRequest): Promise<string> {
   return decodeCsv(buffer);
 }
 
-function handler(run: (text: string) => Promise<CsvImportResult>) {
+function handler(run: (text: string, login: string) => Promise<CsvImportResult>) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
-    const results = await run(await readCsv(req));
+    const results = await run(await readCsv(req), req.user?.login ?? "");
     return sendSuccess(reply, { success: true, message: "Importação concluída", results });
   };
 }
 
 export const importMilitares = handler((text) => importMilitaresCsv(text));
 export const importPermissionarios = handler((text) => importPermissionariosCsv(text));
-export const importVehicles = handler((text) => importVehiclesCsv(text));
+export const importVehicles = handler((text, login) => importVehiclesCsv(text, login));
+
+function download(filename: string, build: () => Promise<string>) {
+  return async (_req: FastifyRequest, reply: FastifyReply) => {
+    const csv = await build();
+    return reply
+      .header("Content-Type", "text/csv; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="${filename}"`)
+      .header("Cache-Control", "no-store")
+      .send(csv);
+  };
+}
+
+export const exportMilitares = download("militares.csv", () => exportMilitaresCsv());
+export const exportPermissionarios = download("permissionarios.csv", () => exportPermissionariosCsv());
+export const exportVehicles = download("veiculos.csv", () => exportVehiclesCsv());

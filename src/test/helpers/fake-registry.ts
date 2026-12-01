@@ -49,7 +49,6 @@ export function addMilitar(data: Record<string, any> = {}) {
     warName: "Silva",
     pg: "3º Sgt",
     CPF: "52998224725",
-    driverLicense: "12345678901",
     company: null,
     section: "S2",
     phoneNumber: null,
@@ -64,7 +63,6 @@ export function addPermissionario(data: Record<string, any> = {}) {
     completeName: "Maria Souza",
     CPF: "11144477735",
     local: "Cantina",
-    driverLicense: "98765432109",
     phoneNumber: null,
     imagePath: null,
     active: true,
@@ -82,7 +80,6 @@ export function addVehicle(data: Record<string, any> = {}) {
     permissionarioId: null,
     completeName: null,
     tagName: null,
-    driverLicense: null,
     idNumber: null,
     ...data,
   });

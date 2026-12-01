@@ -1,6 +1,6 @@
 // Normaliza documentos e placas já gravados por versões antigas (Fase 9).
 //
-// O sistema novo grava CPF/CNH só com dígitos e placa sem hífen e em
+// O sistema novo grava CPF só com dígitos e placa sem hífen e em
 // maiúsculas, e as buscas (QR, placa, CPF) comparam o valor exato. Dados
 // antigos com máscara deixariam de ser encontrados até rodar este script.
 //
@@ -15,10 +15,9 @@
 
 import { prisma } from "../lib/prisma.js";
 import { digitsOnly, isValidCpf } from "../lib/cpf.js";
-import { isValidCnhNumber } from "../lib/text-rules.js";
 import { isValidPlate } from "../schemas/vehicles-schema.js";
 
-export type DocumentKind = "cpf" | "cnh" | "plate";
+export type DocumentKind = "cpf" | "plate";
 
 export interface FieldPlan {
   id: number;
@@ -51,7 +50,7 @@ export function planValue(
   const digits = digitsOnly(current);
   const valid =
     /^[\d.\-\s/]+$/.test(current) &&
-    (kind === "cpf" ? isValidCpf(digits) : isValidCnhNumber(digits));
+    isValidCpf(digits);
 
   if (!valid) return { id, field, from: current, reason: "inválido" };
   if (digits === current) return null;
@@ -99,11 +98,10 @@ async function main() {
 
   // Veículos cadastrados (QR e busca por placa)
   const vehicles = await prisma.vehicles.findMany({
-    select: { id: true, idNumber: true, driverLicense: true, licensePlate: true },
+    select: { id: true, idNumber: true, licensePlate: true },
   });
   const vehiclePlates = vehicles.map((v) => planValue("plate", v.id, "licensePlate", v.licensePlate));
   collect("Vehicles", vehicles.map((v) => planValue("cpf", v.id, "idNumber", v.idNumber)), plans);
-  collect("Vehicles", vehicles.map((v) => planValue("cnh", v.id, "driverLicense", v.driverLicense)), plans);
   collect(
     "Vehicles",
     markConflicts(

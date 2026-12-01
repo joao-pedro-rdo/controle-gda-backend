@@ -52,10 +52,6 @@ describe("vehicles routes (consulta)", () => {
     }
   });
 
-  it("does not expose the owner's CNH", async () => {
-    expect((await get("/vehicles", guardaToken)).body).not.toContain("12345678901");
-  });
-
   it.each(["/vehicles/999", "/vehiclebyplate/ZZZ9999"])("returns 404 for %s", async (url) => {
     const response = await get(url, guardaToken);
     expect(response.statusCode).toBe(404);

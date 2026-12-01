@@ -7,7 +7,6 @@ export interface PermissionarioData {
   completeName: string;
   CPF: string;
   local: string | null;
-  driverLicense: string | null;
   phoneNumber: string | null;
   imagePath: string | null;
 }

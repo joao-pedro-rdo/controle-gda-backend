@@ -61,7 +61,6 @@ const plate = () =>
       : letters + faker.string.numeric(1) + faker.string.alpha({ length: 1, casing: "upper" }) + faker.string.numeric(2);
   });
 
-const cnh = () => faker.string.numeric(11);
 const phone = () => `(${faker.string.numeric({ length: 2, allowLeadingZeros: false })}) 9${faker.string.numeric(4)}-${faker.string.numeric(4)}`;
 const fullName = () => `${faker.person.firstName()} ${faker.person.lastName()} ${faker.person.lastName()}`;
 const car = (extra = {}) => ({ licensePlate: plate(), carModel: pick(MODELS), color: pick(COLORS), ...extra });
@@ -162,20 +161,20 @@ const withVehicles = { include: { vehicles: true } };
 const militarData = (extra = {}) => {
   const name = fullName();
   return {
-    completeName: name, warName: name.split(" ")[1], pg: pick(PGS), CPF: cpf(), driverLicense: cnh(), company: pick(SQUADRONS),
+    completeName: name, warName: name.split(" ")[1], pg: pick(PGS), CPF: cpf(), company: pick(SQUADRONS),
     section: pick(SECTIONS), phoneNumber: phone(), ...extra,
   };
 };
 
 const permissionarioData = (extra = {}) => ({
-  completeName: fullName(), CPF: cpf(), local: pick(LOCATIONS), driverLicense: cnh(), phoneNumber: phone(), ...extra,
+  completeName: fullName(), CPF: cpf(), local: pick(LOCATIONS), phoneNumber: phone(), ...extra,
 });
 
 // Cadastros com dados fixos, para repetir os testes com os mesmos QR.
 async function seedFixtures(militarPhoto, permissionarioPhoto) {
   const fixed = { silva: "52998224725", souza: "11144477735", lima: "39053344705", rocha: "12345678909", pires: "98765432100" };
   Object.values(fixed).forEach((value) => used.add(value));
-  ["SLV1A11", "SZA2B22", "LMA3C33", "SEM0D00", "VEL1234", "INA5E55", "NAU6F66", "CNH7G77"].forEach((value) => used.add(value));
+  ["SLV1A11", "SZA2B22", "LMA3C33", "SEM0D00", "VEL1234", "INA5E55", "NAU6F66", "PEN7G77"].forEach((value) => used.add(value));
 
   // Carro dentro, dono fora.
   const silva = await prisma.militar.create({
@@ -201,7 +200,7 @@ async function seedFixtures(militarPhoto, permissionarioPhoto) {
 
   // Militar sem carro, dentro há mais de 24h (destaque no painel).
   const lima = await prisma.militar.create({
-    data: militarData({ completeName: "Ana Lima", warName: "Lima", pg: "1º Ten", CPF: fixed.lima, driverLicense: null }),
+    data: militarData({ completeName: "Ana Lima", warName: "Lima", pg: "1º Ten", CPF: fixed.lima }),
   });
   await recordMilitar(lima, [{ entry: hoursAgo(30), exit: null }]);
 
@@ -223,7 +222,7 @@ async function seedFixtures(militarPhoto, permissionarioPhoto) {
 
   // Pendências para a S2.
   await prisma.militar.create({
-    data: militarData({ completeName: "Militar Pendente", warName: "Pendente", pg: null, CPF: null, driverLicense: null, vehicles: { create: car({ licensePlate: "CNH7G77" }) } }),
+    data: militarData({ completeName: "Militar Pendente", warName: "Pendente", pg: null, CPF: null, vehicles: { create: car({ licensePlate: "PEN7G77" }) } }),
   });
 
   await prisma.vehicles.create({ data: car({ licensePlate: "SEM0D00" }) });
@@ -231,7 +230,7 @@ async function seedFixtures(militarPhoto, permissionarioPhoto) {
   // Cadastro antigo, para testar o aviso e o `migrate:militares`.
   await prisma.vehicles.create({
     data: car({
-      licensePlate: "VEL1234", completeName: "Antonio Velho", tagName: "S Ten Velho", idNumber: cpf(), driverLicense: cnh(),
+      licensePlate: "VEL1234", completeName: "Antonio Velho", tagName: "S Ten Velho", idNumber: cpf(),
       company: "1º Esqd", section: "S4",
     }),
   });
@@ -253,7 +252,7 @@ async function main() {
 
   // Os 4 militares vêm dos cadastros fixos. Permissionários: 2 fixos e mais 2,
   // um a pé dentro da OM e um com carro que já saiu.
-  const pedestrian = await prisma.permissionario.create({ data: permissionarioData({ driverLicense: null }) });
+  const pedestrian = await prisma.permissionario.create({ data: permissionarioData() });
   await recordPermissionario(pedestrian, [{ entry: hoursAgo(2), exit: null }]);
 
   const driver = await prisma.permissionario.create({

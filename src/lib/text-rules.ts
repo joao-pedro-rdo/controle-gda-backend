@@ -88,21 +88,3 @@ export const cpfDigits = z
   .refine((value) => digitsOnly(value).length === 11, "CPF deve ter 11 dígitos")
   .refine(isValidCpf, "CPF inválido")
   .transform((value) => digitsOnly(value));
-
-// CNH (número de registro): 11 dígitos. Vazio é permitido (campo opcional).
-export const CNH_INPUT_PATTERN = /^[\d.\-\s]*$/;
-
-export function isValidCnhNumber(value: string): boolean {
-  const digits = digitsOnly(value);
-  return digits.length === 11 && !/^(\d)\1{10}$/.test(digits);
-}
-
-export const optionalCnhDigits = z
-  .string()
-  .trim()
-  .refine((value) => CNH_INPUT_PATTERN.test(value), "Habilitação deve conter apenas números")
-  .refine(
-    (value) => digitsOnly(value) === "" || isValidCnhNumber(value),
-    "Habilitação deve ter 11 dígitos"
-  )
-  .transform((value) => digitsOnly(value));

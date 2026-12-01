@@ -237,11 +237,11 @@ describe("access routes", () => {
     });
   });
 
-  it("avisa CNH e CPF pendentes sem bloquear", async () => {
-    const militar = addMilitar({ CPF: null, driverLicense: null });
+  it("avisa CPF pendente sem bloquear", async () => {
+    const militar = addMilitar({ CPF: null });
     addVehicle({ militarId: militar.id });
     const car = await scanJson({ kind: "vehicle", key: "XYZ2B34", mode: "Entrada" });
-    expect(car).toMatchObject({ status: "registered", warnings: [{ code: "CNH_PENDENTE" }] });
+    expect(car).toMatchObject({ status: "registered", warnings: [] });
     const person = await scanJson({ kind: "militar", id: militar.id, mode: "Entrada", medium: "manual" });
     expect(person).toMatchObject({ status: "registered", warnings: [{ code: "CPF_PENDENTE" }] });
   });

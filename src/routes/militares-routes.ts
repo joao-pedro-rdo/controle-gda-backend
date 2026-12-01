@@ -13,6 +13,11 @@ export default async function routes(fastify: FastifyInstance) {
     { preHandler: verifyS2Role },
     CsvImportController.importMilitares
   );
+  fastify.get(
+    "/militares/export-csv",
+    { preHandler: verifyS2Role },
+    CsvImportController.exportMilitares
+  );
 
   // Cadastro: só S2. Militar não é excluído, é inativado.
   fastify.get("/militares", { preHandler: verifyS2Role }, MilitaresController.index);

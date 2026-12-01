@@ -7,7 +7,6 @@ export interface MilitarData {
   warName: string;
   pg: string | null;
   CPF: string | null;
-  driverLicense: string | null;
   company: string | null;
   section: string | null;
   phoneNumber: string | null;

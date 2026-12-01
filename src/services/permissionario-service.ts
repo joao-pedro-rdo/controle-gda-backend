@@ -1,4 +1,4 @@
-import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { conflict, notFound } from "../lib/errors.js";
 import { vehicleOwner } from "../lib/owner.js";
 import { prismaMilitarRepository, type MilitarRepository, type NewVehicle } from "../repositories/militar-repository.js";
 import {
@@ -75,7 +75,6 @@ export function createPermissionarioService(options: PermissionarioServiceOption
           completeName: input.completeName,
           CPF: input.CPF,
           local: orNull(input.local),
-          driverLicense: orNull(input.driverLicense),
           phoneNumber: orNull(input.phoneNumber),
           imagePath,
         },
@@ -90,9 +89,6 @@ export function createPermissionarioService(options: PermissionarioServiceOption
         if (await repository.findByCpf(input.CPF)) throw conflict("CPF já cadastrado");
         if (existing.active) await checkOtherType(input.CPF);
       }
-      if (input.driverLicense === "" && existing.driverLicense && existing.vehicles.length > 0) {
-        throw badRequest("CNH obrigatória para quem tem veículo");
-      }
 
       let imagePath = existing.imagePath;
       if (opts.image) imagePath = await imageStorage.savePermissionarioImage(opts.image.buffer);
@@ -102,7 +98,6 @@ export function createPermissionarioService(options: PermissionarioServiceOption
         completeName: input.completeName,
         CPF: input.CPF,
         ...(input.local === undefined ? {} : { local: orNull(input.local) }),
-        ...(input.driverLicense === undefined ? {} : { driverLicense: orNull(input.driverLicense) }),
         ...(input.phoneNumber === undefined ? {} : { phoneNumber: orNull(input.phoneNumber) }),
         imagePath,
       });
