@@ -31,13 +31,15 @@ export interface AccessRepository {
   saveEntry(data: PersonRecordData, close: CloseInfo | null): Promise<Entry>;
   getEntry(id: number): Promise<Entry | null>;
   closeEntry(id: number, close: CloseInfo): Promise<Entry>;
+  // Grava a saída da entrada `openId`; null se ela já tinha sido encerrada.
+  exitEntry(openId: number, data: PersonRecordData): Promise<Entry | null>;
   cancelEntry(record: Entry, by: string): Promise<Entry>;
 
   findOpenMovement(vehicleId: number): Promise<VehicleMovement | null>;
   findLastMovement(vehicleId: number): Promise<VehicleMovement | null>;
   saveMovement(data: MovementData, close: CloseInfo | null): Promise<VehicleMovement>;
   getMovement(id: number): Promise<VehicleMovement | null>;
-  closeMovement(id: number, close: CloseInfo): Promise<VehicleMovement>;
+  exitMovement(openId: number, data: MovementData): Promise<VehicleMovement | null>;
   cancelMovement(record: VehicleMovement, by: string): Promise<VehicleMovement>;
 
   listOpenMilitarEntries(): Promise<Entry[]>;
@@ -110,6 +112,16 @@ export const prismaAccessRepository: AccessRepository = {
     return prisma.entry.update({ where: { id }, data: { exited: true, ...close } });
   },
 
+  exitEntry(openId, data) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.entry.updateMany({
+        where: { id: openId, cancelledAt: null, ...STILL_INSIDE },
+        data: { exited: true },
+      });
+      return count === 0 ? null : tx.entry.create({ data: { ...data, closesId: openId } });
+    });
+  },
+
   cancelEntry(record, by) {
     return prisma.$transaction(async (tx) => {
       if (record.closesId) {
@@ -156,8 +168,14 @@ export const prismaAccessRepository: AccessRepository = {
     return prisma.vehicleMovement.findUnique({ where: { id } });
   },
 
-  closeMovement(id, close) {
-    return prisma.vehicleMovement.update({ where: { id }, data: { exited: true, ...close } });
+  exitMovement(openId, data) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.vehicleMovement.updateMany({
+        where: { id: openId, cancelledAt: null, exited: false },
+        data: { exited: true },
+      });
+      return count === 0 ? null : tx.vehicleMovement.create({ data: { ...data, closesId: openId } });
+    });
   },
 
   cancelMovement(record, by) {

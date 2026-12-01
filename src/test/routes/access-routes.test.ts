@@ -301,7 +301,7 @@ describe("access routes", () => {
     });
   });
 
-  it("baixa manual encerra como saída não registrada, uma vez só", async () => {
+  it("baixa manual registra a saída, uma vez só", async () => {
     const militar = addMilitar();
     addVehicle({ militarId: militar.id });
     const person = await scanJson({ kind: "militar", key: CPF_MILITAR, mode: "Entrada" });
@@ -312,8 +312,58 @@ describe("access routes", () => {
       expect((await post(url)).statusCode).toBe(200);
       expect((await post(url)).statusCode).toBe(409);
     }
-    expect(db.entries.get(person.record.id)).toMatchObject({ closeReason: "SAIDA_NAO_REGISTRADA" });
-    expect(db.movements.get(car.record.id)).toMatchObject({ closeReason: "SAIDA_NAO_REGISTRADA" });
+    for (const [table, opened] of [
+      [db.entries, person],
+      [db.movements, car],
+    ] as const) {
+      const exits = [...table.values()].filter((row) => row.type === "Saída");
+      expect(exits).toHaveLength(1);
+      expect(exits[0]).toMatchObject({
+        medium: "manual",
+        registeredBy: "guarda",
+        closesId: opened.record.id,
+      });
+      expect(table.get(opened.record.id)).toMatchObject({ exited: true });
+      expect(table.get(opened.record.id)?.closeReason).toBeUndefined();
+    }
+    expect([...db.entries.values()].at(-1)).toMatchObject({ name: "3º Sgt Silva", militarId: militar.id });
+
+    // Aparece no relatório de veículos.
+    const from = new Date(Date.now() - 3_600_000).toISOString();
+    const to = new Date(Date.now() + 3_600_000).toISOString();
+    expect(await get(`/access/vehicle-movements?from=${from}&to=${to}`)).toMatchObject([
+      { type: "Entrada", licensePlate: "XYZ2B34" },
+      { type: "Saída", licensePlate: "XYZ2B34", ownerName: "3º Sgt Silva", medium: "manual" },
+    ]);
+  });
+
+  it("baixa manual simultânea não duplica a saída", async () => {
+    const militar = addMilitar();
+    addVehicle({ militarId: militar.id });
+    const person = await scanJson({ kind: "militar", key: CPF_MILITAR, mode: "Entrada" });
+    const car = await scanJson({ kind: "vehicle", key: "XYZ2B34", mode: "Entrada" });
+    for (const url of [`/access/person/${person.record.id}/close`, `/access/vehicle/${car.record.id}/close`]) {
+      const codes = (await Promise.all([post(url), post(url)])).map((response) => response.statusCode);
+      expect(codes.sort()).toEqual([200, 409]);
+    }
+    expect([...db.entries.values(), ...db.movements.values()].filter((r) => r.type === "Saída")).toHaveLength(2);
+  });
+
+  it("baixa de inativo e de veículo excluído; desfazer reabre a entrada", async () => {
+    const militar = addMilitar();
+    addVehicle({ militarId: militar.id });
+    const person = await scanJson({ kind: "militar", key: CPF_MILITAR, mode: "Entrada" });
+    const car = await scanJson({ kind: "vehicle", key: "XYZ2B34", mode: "Entrada" });
+    militar.active = false;
+    db.vehicles.clear();
+    db.movements.get(car.record.id)!.vehicleId = null;
+
+    expect((await post(`/access/person/${person.record.id}/close`)).statusCode).toBe(200);
+    expect((await post(`/access/vehicle/${car.record.id}/close`)).statusCode).toBe(200);
+
+    const exit = [...db.entries.values()].find((row) => row.type === "Saída")!;
+    expect((await post(`/access/person/${exit.id}/cancel`)).statusCode).toBe(200);
+    expect(await get("/access/inside/militares")).toHaveLength(1);
   });
 
   it("veículos na OM inclui o carro do visitante em visita", async () => {

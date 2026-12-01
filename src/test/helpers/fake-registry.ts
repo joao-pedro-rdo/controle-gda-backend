@@ -195,6 +195,12 @@ function recordRepository(table: Map<number, Row>) {
     async close(id: number, close: Record<string, any>) {
       return patch(table, id, { exited: true, ...close }) as any;
     },
+    async exit(openId: number, data: Record<string, any>) {
+      const open = table.get(openId);
+      if (!open || open.exited || open.cancelledAt) return null;
+      patch(table, openId, { exited: true });
+      return { ...insert(table, { cancelledAt: null, exited: false, ...data, closesId: openId }) } as any;
+    },
     async cancel(record: Entry | VehicleMovement, by: string) {
       if (record.closesId) {
         patch(table, record.closesId, { exited: false, closeReason: null, closedAt: null, closedBy: null });
@@ -214,12 +220,13 @@ export const fakeAccessRepository: any = {
   saveEntry: entries.save,
   getEntry: entries.get,
   closeEntry: entries.close,
+  exitEntry: entries.exit,
   cancelEntry: entries.cancel,
   findOpenMovement: async (id: number) => ofVehicle(id).find(isOpen) ?? null,
   findLastMovement: async (id: number) => ofVehicle(id)[0] ?? null,
   saveMovement: movements.save,
   getMovement: movements.get,
-  closeMovement: movements.close,
+  exitMovement: movements.exit,
   cancelMovement: movements.cancel,
   listOpenMilitarEntries: async () => values(db.entries).filter((e) => e.militarId && isOpen(e) && !e.cancelledAt),
   listOpenMovements: async () => values(db.movements).filter((m) => isOpen(m) && !m.cancelledAt),

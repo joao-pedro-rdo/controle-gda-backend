@@ -174,29 +174,7 @@ export function createAccessService(options: AccessServiceOptions = {}) {
     if (!person.cpf) base.warnings.push({ code: "CPF_PENDENTE" });
 
     const entry = await repository.saveEntry(
-      {
-        type: input.mode,
-        isVisitor: false,
-        isPermissionario: kind === "permissionario",
-        isScheduled: false,
-        name: person.name,
-        idNumber: person.cpf ?? "",
-        licensePlate: "",
-        carModel: "",
-        color: "",
-        time,
-        // Texto vazio (não null): a tela inicial devolve estes campos em POST /exits.
-        target: person.detail,
-        contactPerson: "",
-        phoneNumber: person.phoneNumber ?? "",
-        imagePath: person.imagePath,
-        militarId: kind === "militar" ? person.id : null,
-        permissionarioId: kind === "permissionario" ? person.id : null,
-        medium: input.medium,
-        registeredBy: operator.login,
-        closesId: open?.id ?? null,
-        exited: isExit ? null : false,
-      },
+      { ...entryData(person, input.mode, input.medium, time, operator.login), closesId: open?.id ?? null },
       !isExit && open ? missingExit(operator.login) : null
     );
 
@@ -315,6 +293,31 @@ export function createAccessService(options: AccessServiceOptions = {}) {
     throw badRequest("Este registro não é de militar ou permissionário do leitor");
   }
 
+  function entryData(person: Person, type: ScanInput["mode"], medium: ScanInput["medium"], time: Date, by: string) {
+    return {
+      type,
+      isVisitor: false,
+      isPermissionario: person.kind === "permissionario",
+      isScheduled: false,
+      name: person.name,
+      idNumber: person.cpf ?? "",
+      licensePlate: "",
+      carModel: "",
+      color: "",
+      time,
+      // Texto vazio (não null): a tela inicial devolve estes campos em POST /exits.
+      target: person.detail,
+      contactPerson: "",
+      phoneNumber: person.phoneNumber ?? "",
+      imagePath: person.imagePath,
+      militarId: person.kind === "militar" ? person.id : null,
+      permissionarioId: person.kind === "permissionario" ? person.id : null,
+      medium,
+      registeredBy: by,
+      exited: type === "Saída" ? null : false,
+    };
+  }
+
   return {
     async scan(input: ScanInput, operator: Operator): Promise<ScanResult> {
       return input.kind === "vehicle"
@@ -341,18 +344,44 @@ export function createAccessService(options: AccessServiceOptions = {}) {
       await repository.cancelEntry(entry, operator.login);
     },
 
-    // Baixa manual de quem ficou "dentro" por saída esquecida.
+    // Baixa manual (Militares/Veículos na OM): registra a saída agora, como a
+    // leitura no modo SAÍDA, para ela constar nos relatórios.
     async close(target: "person" | "vehicle", id: number, operator: Operator): Promise<void> {
-      const record: Entry | VehicleMovement | null =
-        target === "vehicle" ? await repository.getMovement(id) : await repository.getEntry(id);
-      if (!record) throw notFound("Registro não encontrado");
-      if (target === "person") await personOfEntry(record as Entry);
-      if (record.type !== "Entrada" || record.exited || record.cancelledAt) {
-        throw conflict("Esta entrada já está encerrada");
+      const time = now();
+      const checkOpen = (record: Entry | VehicleMovement) => {
+        if (record.type !== "Entrada" || record.exited || record.cancelledAt) {
+          throw conflict("Esta entrada já está encerrada");
+        }
+      };
+
+      if (target === "vehicle") {
+        const movement = await repository.getMovement(id);
+        if (!movement) throw notFound("Registro não encontrado");
+        checkOpen(movement);
+        const exit = await repository.exitMovement(id, {
+          type: "Saída",
+          medium: "manual",
+          vehicleId: movement.vehicleId,
+          licensePlate: movement.licensePlate,
+          carModel: movement.carModel,
+          color: movement.color,
+          ownerType: movement.ownerType,
+          ownerName: movement.ownerName,
+          registeredBy: operator.login,
+          time,
+        });
+        if (!exit) throw conflict("Esta entrada já está encerrada");
+        return;
       }
-      const info = missingExit(operator.login);
-      if (target === "vehicle") await repository.closeMovement(id, info);
-      else await repository.closeEntry(id, info);
+
+      const entry = await repository.getEntry(id);
+      if (!entry) throw notFound("Registro não encontrado");
+      const person = await personOfEntry(entry);
+      checkOpen(entry);
+      const exit = await repository.exitEntry(id, entryData(person, "Saída", "manual", time, operator.login));
+      if (!exit) throw conflict("Esta entrada já está encerrada");
+      incrementExitCounter(person.kind);
+      recordStayDuration(person.kind, hoursBetween(entry.time, time));
     },
 
     // Usado ao inativar uma pessoa que está dentro.

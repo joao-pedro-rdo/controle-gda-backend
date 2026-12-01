@@ -23,7 +23,7 @@ export async function cancel(req: FastifyRequest, reply: FastifyReply) {
 export async function close(req: FastifyRequest, reply: FastifyReply) {
   const { target, id } = parseParams(recordParamsSchema, req.params);
   await accessService.close(target, id, operator(req));
-  return sendSuccess(reply, { message: "Baixa registrada" });
+  return sendSuccess(reply, { message: "Saída registrada" });
 }
 
 export async function militaresInside(req: FastifyRequest, reply: FastifyReply) {
