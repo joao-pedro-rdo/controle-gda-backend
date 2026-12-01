@@ -47,10 +47,12 @@ async function main() {
     }
     try {
       encryptImage(fullPath); // grava .encrypted e remove o original
-      await prisma.permissionario.update({
-        where: { id: permissionario.id },
-        data: { imagePath: getEncryptedPath(imagePath) },
-      });
+      // O histórico guarda uma cópia do caminho da foto: atualiza junto.
+      const data = { imagePath: getEncryptedPath(imagePath) };
+      await prisma.$transaction([
+        prisma.permissionario.update({ where: { id: permissionario.id }, data }),
+        prisma.entry.updateMany({ where: { imagePath }, data }),
+      ]);
       done++;
     } catch (error) {
       failed++;

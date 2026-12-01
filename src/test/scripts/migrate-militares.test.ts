@@ -30,6 +30,13 @@ const permissionario = (data: Partial<LegacyPermissionario>): LegacyPermissionar
   ...data,
 });
 
+describe("dados do CSV antigo", () => {
+  it('não copia "N/A" para companhia e seção', () => {
+    const plan = planMigration([vehicle({ company: "N/A", section: "n/a", idNumber: "N/A" })], [], [], []);
+    expect(plan.militares[0].data).toMatchObject({ company: null, section: null, CPF: null });
+  });
+});
+
 describe("P/G", () => {
   it.each([
     ["3º Sgt Silva", "3º Sgt", "Silva"],

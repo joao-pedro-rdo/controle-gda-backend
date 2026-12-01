@@ -69,7 +69,8 @@ export interface MigrationPlan {
 }
 
 const text = (value: string | null | undefined) => (value ?? "").trim();
-const textOrNull = (value: string | null | undefined) => text(value) || null;
+// O CSV antigo gravava "N/A" no que faltava.
+const textOrNull = (value: string | null | undefined) => text(value).replace(/^n\/?a$/i, "") || null;
 
 function cnhOrNull(value: string | null | undefined): string | null {
   const digits = digitsOnly(text(value));

@@ -13,6 +13,7 @@
     "prisma:studio": "npx prisma studio",
     "normalize:documents": "tsx src/scripts/normalize-documents.ts",
     "migrate:militares": "tsx src/scripts/migrate-militares.ts",
+    "close:legacy-entries": "tsx src/scripts/close-legacy-entries.ts",
     "encrypt:permissionario-images": "tsx src/scripts/encrypt-permissionario-images.ts"
   },
   "dependencies": {
